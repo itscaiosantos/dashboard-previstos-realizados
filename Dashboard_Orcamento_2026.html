@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel Orçamentário 2026 — Previsto x Realizado</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+  :root{
+    --bg: #eef2f7;
+    --bg-panel: #ffffff;
+    --bg-panel-2: #f3f6fa;
+    --line: #d8dfe9;
+    --ink: #16202f;
+    --ink-dim: #4f5d73;
+    --ink-faint: #7b889e;
+    --teal: #0e9c88;
+    --teal-dim: rgba(14,156,136,0.12);
+    --coral: #e5484d;
+    --coral-dim: rgba(229,72,77,0.12);
+    --amber: #d29a1d;
+    --grid: #e6ebf2;
+    --mono: 'IBM Plex Mono','SFMono-Regular',Menlo,Consolas,monospace;
+    --sans: 'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 600px at 85% -10%, rgba(14,156,136,0.07), transparent 60%),
+      radial-gradient(900px 500px at 5% 0%, rgba(229,72,77,0.05), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    padding:28px 32px 60px;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .wrap{max-width:1240px;margin:0 auto;}
+
+  /* HEADER */
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:26px;
+    flex-wrap:wrap; gap:16px;
+  }
+  .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--teal); margin:0 0 8px;
+  }
+  h1{margin:0; font-size:28px; font-weight:800; letter-spacing:-0.01em;}
+  .subtitle{color:var(--ink-dim); font-size:13.5px; margin-top:6px; max-width:560px;}
+  .period-chip{
+    font-family:var(--mono); font-size:12px; color:var(--ink);
+    background:var(--bg-panel-2); border:1px solid var(--line); border-radius:20px;
+    padding:8px 16px; display:flex; align-items:center; gap:8px; white-space:nowrap;
+  }
+  .dot{width:7px;height:7px;border-radius:50%; background:var(--teal); box-shadow:0 0 0 3px var(--teal-dim);}
+
+  /* KPI ROW */
+  .kpis{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:22px;
+  }
+  .kpi{
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:12px;
+    padding:18px 20px; position:relative; overflow:hidden;
+    box-shadow:0 1px 2px rgba(22,32,47,0.05);
+  }
+  .kpi::before{
+    content:""; position:absolute; top:0; left:0; width:3px; height:100%;
+    background:var(--accent, var(--teal));
+  }
+  .kpi-label{font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faint); font-weight:600;}
+  .kpi-value{font-family:var(--mono); font-size:24px; font-weight:600; margin-top:8px; letter-spacing:-0.02em;}
+  .kpi-sub{font-size:12px; color:var(--ink-dim); margin-top:6px;}
+  .kpi-sub b{color:var(--ink);}
+  .tag{
+    display:inline-block; font-family:var(--mono); font-size:11.5px; font-weight:600;
+    padding:2px 8px; border-radius:5px; margin-top:2px;
+  }
+  .tag.pos{background:var(--teal-dim); color:var(--teal);}
+  .tag.neg{background:var(--coral-dim); color:var(--coral);}
+
+  /* PANELS */
+  .panel{
+    background:var(--bg-panel); border:1px solid var(--line); border-radius:14px;
+    padding:22px 24px; margin-bottom:20px;
+    box-shadow:0 1px 3px rgba(22,32,47,0.06);
+  }
+  .panel-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px; flex-wrap:wrap; gap:8px;}
+  .panel-title{font-size:15px; font-weight:700;}
+  .panel-note{font-size:11.5px; color:var(--ink-faint); font-family:var(--mono);}
+  .panel-desc{font-size:12.5px; color:var(--ink-dim); margin-bottom:18px;}
+
+  .grid-2{display:grid; grid-template-columns:1.15fr 1fr; gap:20px;}
+  @media (max-width:980px){ .grid-2{grid-template-columns:1fr;} .kpis{grid-template-columns:repeat(2,1fr);} .highlights{grid-template-columns:1fr;} }
+
+  /* RESPONSIVE */
+  .chart-box{position:relative;}
+  .table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -6px; padding:0 6px;}
+  .table-scroll table{min-width:760px;}
+
+  @media (max-width:640px){
+    body{padding:18px 12px 48px;}
+    .eyebrow{font-size:10px;}
+    h1{font-size:21px; line-height:1.2;}
+    .subtitle{font-size:12.5px;}
+    .period-chip{font-size:10.5px; padding:6px 12px;}
+    .kpis{gap:10px;}
+    .kpi{padding:14px;}
+    .kpi-value{font-size:19px;}
+    .kpi-label{font-size:10px;}
+    .kpi-sub{font-size:11px;}
+    .panel{padding:16px 14px; border-radius:12px;}
+    .panel-title{font-size:14px;}
+    .panel-desc{font-size:12px;}
+    .legend-row{flex-wrap:wrap; gap:8px 14px;}
+    #chartTrend,#chartVar{height:200px !important;}
+  }
+  @media (max-width:400px){
+    .kpis{grid-template-columns:1fr;}
+    h1{font-size:19px;}
+  }
+
+  canvas{max-width:100%;}
+
+  /* TABLE */
+  table{width:100%; border-collapse:collapse; font-size:12.8px;}
+  thead th{
+    text-align:right; font-family:var(--mono); font-weight:600; font-size:10.5px;
+    letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint);
+    padding:0 10px 10px; border-bottom:1px solid var(--line);
+  }
+  thead th:first-child{text-align:left;}
+  tbody td{padding:11px 10px; border-bottom:1px solid var(--grid); text-align:right; font-family:var(--mono); font-size:12.6px;}
+  tbody td:first-child{text-align:left; font-family:var(--sans); font-weight:600; font-size:13px; color:var(--ink);}
+  tbody tr:hover{background:rgba(22,32,47,0.03);}
+  .bar-cell{display:flex; align-items:center; gap:8px; justify-content:flex-end;}
+  .mini-bar{height:6px; border-radius:3px; background:var(--grid); width:70px; overflow:hidden; position:relative;}
+  .mini-bar i{display:block; height:100%; border-radius:3px;}
+  .status-dot{width:7px;height:7px;border-radius:50%; display:inline-block; margin-right:6px;}
+  .num-pos{color:var(--coral);}
+  .num-neg{color:var(--teal);}
+
+  /* HIGHLIGHTS */
+  .highlights{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  .hl-list{display:flex; flex-direction:column; gap:10px;}
+  .hl-item{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--bg-panel-2); border:1px solid var(--line); border-radius:10px;
+    padding:12px 14px;
+  }
+  .hl-item .name{font-size:12.8px; font-weight:600;}
+  .hl-item .name span{display:block; font-size:10.5px; color:var(--ink-faint); font-weight:400; margin-top:2px; font-family:var(--mono);}
+  .hl-item .val{font-family:var(--mono); font-size:14px; font-weight:700;}
+
+  footer{
+    margin-top:30px; padding-top:16px; border-top:1px solid var(--line);
+    font-size:11px; color:var(--ink-faint); font-family:var(--mono); line-height:1.7;
+  }
+  .legend-row{display:flex; gap:18px; align-items:center; font-size:11.5px; color:var(--ink-dim); font-family:var(--mono);}
+  .legend-row .sw{width:10px;height:10px;border-radius:2px; display:inline-block; margin-right:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <p class="eyebrow">Financeiro · Controle Orçamentário</p>
+      <h1>Previsto × Realizado — Orçamento 2026</h1>
+      <p class="subtitle">Comparativo entre valores orçados e efetivamente gastos, por categoria de despesa, com projeção de fechamento anual baseada no ritmo de gasto observado.</p>
+    </div>
+    <div class="period-chip"><span class="dot"></span> Período fechado: Jan–Jun/2026</div>
+  </header>
+
+  <!-- KPIs -->
+  <div class="kpis" id="kpiRow"></div>
+
+  <!-- Trend + Category variance -->
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Evolução Acumulada — Previsto x Realizado</div>
+        <div class="panel-note">R$ acumulado no ano</div>
+      </div>
+      <div class="panel-desc">Trajetória de gasto acumulado da empresa (todas as categorias somadas) mês a mês, comparada ao orçamento acumulado.</div>
+      <div class="chart-box" id="chartTrend" style="height:230px;"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Variação por Categoria</div>
+        <div class="panel-note">% vs. orçado, YTD</div>
+      </div>
+      <div class="panel-desc">Desvio percentual do realizado (Jan–Jun) frente ao previsto no mesmo período, por categoria.</div>
+      <div class="chart-box" id="chartVar" style="height:290px;"><canvas id="varChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Bar comparison -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Previsto x Realizado por Categoria (Jan–Jun)</div>
+      <div class="panel-note">R$ acumulado no período</div>
+    </div>
+    <div class="panel-desc">Comparação direta entre o valor orçado e o valor gasto em cada uma das 12 categorias de despesa no semestre fechado.</div>
+    <div class="chart-box" style="height:150px;"><canvas id="barChart"></canvas></div>
+  </div>
+
+  <!-- Highlights -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Destaques</div>
+      <div class="panel-note">Maiores desvios, Jan–Jun</div>
+    </div>
+    <div class="highlights">
+      <div>
+        <p class="panel-desc" style="margin-bottom:10px; color:var(--coral);">▲ Acima do orçado</p>
+        <div class="hl-list" id="hlOver"></div>
+      </div>
+      <div>
+        <p class="panel-desc" style="margin-bottom:10px; color:var(--teal);">▼ Abaixo do orçado</p>
+        <div class="hl-list" id="hlUnder"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Detalhamento por Categoria</div>
+      <div class="panel-note">12 categorias · ordenado por desvio</div>
+    </div>
+    <div class="panel-desc">Previsto e realizado acumulados (Jan–Jun), desvio absoluto e percentual, orçamento anual total e projeção de fechamento pelo ritmo atual de gasto (run-rate).</div>
+    <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Categoria</th>
+          <th>Previsto YTD</th>
+          <th>Realizado YTD</th>
+          <th>Desvio</th>
+          <th>Desvio %</th>
+          <th>Orçado Anual</th>
+          <th>Projeção Anual</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <footer>
+    <div class="legend-row" style="margin-bottom:10px;">
+      <span><span class="sw" style="background:var(--teal);"></span>Realizado / Abaixo do orçado</span>
+      <span><span class="sw" style="background:var(--coral);"></span>Previsto / Acima do orçado</span>
+    </div>
+
+  </footer>
+
+</div>
+
+<script>
+const D = {"meses":["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"],"cutoff":6,"categorias":[{"nome":"DESPESAS TRABALHISTAS","previsto":[1222500,1225294.36,1225294.36,1225294.36,1225294.36,1225294.36,1225294.36,1225294.36,1225294.36,1225294.36,1742294.36,1650294.36],"realizado":[1330652.85,1234875.43,1280124.44,1504302.86,1433604.59,1874666.66,136344.79,0,0,0,0,0],"previstoYTD":7348971.8,"realizadoYTD":8658226.83,"varAbs":1309255.03,"varPct":17.8,"previstoAnual":15642737.96,"runRate":17316453.66,"projPct":10.7},{"nome":"DESPESAS EXECUÇÃO DOS SERVIÇOS","previsto":[33760,33760,33760,33760,33760,33760,33760,33760,33760,33760,33760,33760],"realizado":[374227.74,274430.99,206815.15,163029.08,69260.79,207134.83,0,0,0,0,0,0],"previstoYTD":202560,"realizadoYTD":1294898.58,"varAbs":1092338.58,"varPct":539.3,"previstoAnual":405120,"runRate":2589797.16,"projPct":539.3},{"nome":"BENEFÍCIOS","previsto":[254500,254500,254500,254500,254500,254500,304500,307000,307000,308400,308400,308400],"realizado":[309298.01,339277.64,412919.85,377173.53,359584.84,362712.25,349179.31,0,0,0,0,0],"previstoYTD":1527000,"realizadoYTD":2160966.12,"varAbs":633966.12,"varPct":41.5,"previstoAnual":3370700,"runRate":4321932.24,"projPct":28.2},{"nome":"PROM, SAÚDE E SEG DO COLABORADOR","previsto":[170000,69500,70000,69500,70000,69500,70000,69500,70000,69500,70000,69500],"realizado":[97582.04,70885.63,125901.51,84035.94,86284.3,359362.15,0,0,0,0,0,0],"previstoYTD":518500,"realizadoYTD":824051.57,"varAbs":305551.57,"varPct":58.9,"previstoAnual":937000,"runRate":1648103.14,"projPct":75.9},{"nome":"DESPESAS ADMINISTRATIVAS","previsto":[41071.34,41071.34,41071.34,41071.34,41071.34,41071.34,41071.34,47971.34,47971.34,47971.34,47971.34,47971.34],"realizado":[57182.03,74695.23,69444.11,62420.16,72120.06,79220.36,0,0,0,0,0,0],"previstoYTD":246428.04,"realizadoYTD":415081.95,"varAbs":168653.91,"varPct":68.4,"previstoAnual":527356.08,"runRate":830163.9,"projPct":57.4},{"nome":"SERVIÇOS DE TERCEIROS","previsto":[19775.79,21275.49,21275.49,21275.49,21275.49,21275.49,19048.21,19048.21,19048.21,19048.21,19048.21,19048.21],"realizado":[21258.52,21952,44090,13609.4,101735,36630.15,32130.58,0,0,0,0,0],"previstoYTD":126153.24,"realizadoYTD":239275.07,"varAbs":113121.83,"varPct":89.7,"previstoAnual":240442.5,"runRate":478550.14,"projPct":99},{"nome":"DESPESAS FINANCEIRAS","previsto":[1070,1070,1070,1070,1070,1070,1070,1070,1070,1070,1070,1070],"realizado":[4509.11,8165.34,2594.06,18159.81,9460.77,5143.48,0,0,0,0,0,0],"previstoYTD":6420,"realizadoYTD":48032.57,"varAbs":41612.57,"varPct":648.2,"previstoAnual":12840,"runRate":96065.14,"projPct":648.2},{"nome":"DESPESAS COM FROTAS","previsto":[685000,685000,885000,885000,885000,885000,889000,889000,889000,889000,889000,884000],"realizado":[852950.56,776469.77,512225.38,958783.13,652795.95,1059163.04,0,0,0,0,0,0],"previstoYTD":4910000,"realizadoYTD":4812387.83,"varAbs":-97612.17,"varPct":-2,"previstoAnual":10239000,"runRate":9624775.66,"projPct":-6},{"nome":"IMPOSTOS","previsto":[193000,121000,38000,233000,38000,46000,67300,168300,278300,80300,8300,8300],"realizado":[62072.95,168560.1,7087.1,2546.74,77330.08,95996.86,31507.4,0,0,0,0,0],"previstoYTD":669000,"realizadoYTD":413593.83,"varAbs":-255406.17,"varPct":-38.2,"previstoAnual":1279800,"runRate":827187.66,"projPct":-35.4},{"nome":"ENCARGOS SOCIAIS","previsto":[330000,330000,330000,330000,330000,330000,330000,330000,330000,330000,330000,330000],"realizado":[371183.12,214832.94,0,252477.9,144307.03,150295.59,163251.84,0,0,0,0,0],"previstoYTD":1980000,"realizadoYTD":1133096.58,"varAbs":-846903.42,"varPct":-42.8,"previstoAnual":3960000,"runRate":2266193.16,"projPct":-42.8},{"nome":"ALUGUÉIS","previsto":[425000,445000,445000,445000,445000,445000,445000,445000,435000,435000,435000,435000],"realizado":[171347.96,173837.22,214411.32,112898.55,99518.97,619836.26,0,0,0,0,0,0],"previstoYTD":2650000,"realizadoYTD":1391850.28,"varAbs":-1258149.72,"varPct":-47.5,"previstoAnual":5280000,"runRate":2783700.56,"projPct":-47.3},{"nome":"INVESTIMENTO","previsto":[842000,842000,842000,842000,842000,842000,842000,842000,842000,842000,842000,842000],"realizado":[271828.49,232737.66,162418.46,254820.45,95867.21,236836.6,0,0,0,0,0,0],"previstoYTD":5052000,"realizadoYTD":1254508.87,"varAbs":-3797491.13,"varPct":-75.2,"previstoAnual":10104000,"runRate":2509017.74,"projPct":-75.2}],"totais":{"previstoYTD":25237033.08,"realizadoYTD":22645970.08,"varAbs":-2591063,"varPct":-10.3,"previstoAnual":51998996.54,"runrate":45291940.16,"projPct":-12.9},"monthly_previsto_acum":[4217677.13,8287148.32,12474119.51,16855590.7,21042561.89,25237033.08,29505076.99,33883020.9,38361464.81,42642808.72,47369652.63,51998996.54],"monthly_realizado_acum":[3924093.38,7514813.33,10552844.71,14357102.26,17558971.85,22645970.08,null,null,null,null,null,null]};
+
+// Calcular dados mensais acumulados
+D.monthly_previsto_acum = [];
+D.monthly_realizado_acum = [];
+let accPrev = 0, accReal = 0;
+for(let m=0; m<D.meses.length; m++) {
+  accPrev += D.categorias.reduce((sum, cat) => sum + cat.previsto[m], 0);
+  accReal += D.categorias.reduce((sum, cat) => sum + cat.realizado[m], 0);
+  D.monthly_previsto_acum.push(accPrev);
+  D.monthly_realizado_acum.push(accReal);
+}
+
+// Calcular totais gerais
+const totalPrevYTD = D.categorias.reduce((sum, c) => sum + c.previstoYTD, 0);
+const totalRealYTD = D.categorias.reduce((sum, c) => sum + c.realizadoYTD, 0);
+const totalVarAbs = totalRealYTD - totalPrevYTD;
+const totalVarPct = (totalVarAbs / totalPrevYTD) * 100;
+const totalPrevAnual = D.categorias.reduce((sum, c) => sum + c.previstoAnual, 0);
+const totalRunRate = D.categorias.reduce((sum, c) => sum + c.runRate, 0);
+const totalProjPct = ((totalRunRate - totalPrevAnual) / totalPrevAnual) * 100;
+
+D.totais = {
+  previstoYTD: totalPrevYTD,
+  realizadoYTD: totalRealYTD,
+  varAbs: totalVarAbs,
+  varPct: totalVarPct,
+  previstoAnual: totalPrevAnual,
+  runrate: totalRunRate,
+  projPct: totalProjPct
+};
+
+const fmt = (v, dec=0) => 'R$ ' + Number(v).toLocaleString('pt-BR', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+const fmtShort = (v) => {
+  const abs = Math.abs(v);
+  if(abs >= 1000000) return (v/1000000).toLocaleString('pt-BR',{maximumFractionDigits:1}) + 'M';
+  if(abs >= 1000) return (v/1000).toLocaleString('pt-BR',{maximumFractionDigits:0}) + 'k';
+  return v.toLocaleString('pt-BR');
+};
+const fmtPct = (v) => (v>0?'+':'') + v.toLocaleString('pt-BR',{maximumFractionDigits:1}) + '%';
+
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.color = '#4f5d73';
+Chart.defaults.borderColor = '#e6ebf2';
+
+// ---------- KPI ROW ----------
+const t = D.totais;
+const kpiRow = document.getElementById('kpiRow');
+const kpis = [
+  {label:'Previsto (Jan–Jun)', value: fmt(t.previstoYTD), sub:'Orçamento acumulado no semestre fechado', accent:'var(--teal)'},
+  {label:'Realizado (Jan–Jun)', value: fmt(t.realizadoYTD), sub: (t.varAbs<0?'<span class="tag pos">'+fmtPct(t.varPct)+' vs. previsto</span>':'<span class="tag neg">'+fmtPct(t.varPct)+' vs. previsto</span>'), accent: t.varAbs<0?'var(--teal)':'var(--coral)'},
+  {label:'Desvio Acumulado', value: fmt(Math.abs(t.varAbs)), sub: (t.varAbs<0? 'Economia frente ao orçado' : 'Estouro frente ao orçado'), accent: t.varAbs<0?'var(--teal)':'var(--coral)'},
+  {label:'Projeção de Fechamento', value: fmt(t.runrate), sub: 'Orçado anual: ' + fmt(t.previstoAnual) + ' · <span class="tag '+(t.projPct<0?'pos':'neg')+'">'+fmtPct(t.projPct)+'</span>', accent: t.projPct<0?'var(--teal)':'var(--coral)'},
+];
+kpiRow.innerHTML = kpis.map(k => `
+  <div class="kpi" style="--accent:${k.accent}">
+    <div class="kpi-label">${k.label}</div>
+    <div class="kpi-value">${k.value}</div>
+    <div class="kpi-sub">${k.sub}</div>
+  </div>`).join('');
+
+// ---------- TREND CHART ----------
+new Chart(document.getElementById('trendChart'), {
+  type: 'line',
+  data: {
+    labels: D.meses,
+    datasets: [
+      {
+        label: 'Previsto acumulado',
+        data: D.monthly_previsto_acum,
+        borderColor: '#e5484d',
+        backgroundColor: 'rgba(229,72,77,0.08)',
+        borderWidth: 2,
+        pointRadius: 0,
+        borderDash: [5,3],
+        tension: 0.25,
+        fill: false,
+      },
+      {
+        label: 'Realizado acumulado',
+        data: D.monthly_realizado_acum,
+        borderColor: '#0e9c88',
+        backgroundColor: 'rgba(14,156,136,0.14)',
+        borderWidth: 2.5,
+        pointRadius: 2,
+        pointBackgroundColor: '#0e9c88',
+        tension: 0.25,
+        fill: true,
+        spanGaps: false,
+      }
+    ]
+  },
+  options: {
+    responsive:true,
+    maintainAspectRatio:false,
+    interaction:{mode:'index', intersect:false},
+    plugins:{
+      legend:{position:'top', align:'end', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'rectRounded', padding:16, font:{size:11.5}}},
+      tooltip:{
+        backgroundColor:'#ffffff', titleColor:'#16202f', bodyColor:'#4f5d73', borderColor:'#d8dfe9', borderWidth:1, padding:10,
+        titleFont:{size:12,weight:600}, bodyFont:{size:11.5, family:"'IBM Plex Mono'"},
+        callbacks:{ label: (ctx) => ctx.dataset.label + ': ' + fmt(ctx.parsed.y) }
+      }
+    },
+    scales:{
+      x:{grid:{display:false}, ticks:{font:{size:11}}},
+      y:{grid:{color:'#e6ebf2'}, ticks:{callback:(v)=>fmtShort(v), font:{size:10.5, family:"'IBM Plex Mono'"}}}
+    }
+  }
+});
+
+// ---------- VARIANCE CHART (horizontal) ----------
+const catsByVar = [...D.categorias].sort((a,b)=> a.varPct - b.varPct);
+new Chart(document.getElementById('varChart'), {
+  type: 'bar',
+  data: {
+    labels: catsByVar.map(c => c.nome.length > 22 ? c.nome.slice(0,21)+'…' : c.nome),
+    datasets: [{
+      data: catsByVar.map(c => c.varPct),
+      backgroundColor: catsByVar.map(c => c.varPct >= 0 ? '#e5484d' : '#0e9c88'),
+      borderRadius: 4,
+      barThickness: 14,
+    }]
+  },
+  options:{
+    indexAxis:'y',
+    responsive:true,
+    maintainAspectRatio:false,
+    plugins:{
+      legend:{display:false},
+      tooltip:{
+        backgroundColor:'#ffffff', titleColor:'#16202f', bodyColor:'#4f5d73', borderColor:'#d8dfe9', borderWidth:1, padding:10,
+        bodyFont:{size:11.5, family:"'IBM Plex Mono'"},
+        callbacks:{ label:(ctx)=> fmtPct(ctx.parsed.x) + ' vs. orçado' }
+      }
+    },
+    scales:{
+      x:{grid:{color:'#e6ebf2'}, ticks:{callback:(v)=>v+'%', font:{size:10.5, family:"'IBM Plex Mono'"}}},
+      y:{grid:{display:false}, ticks:{font:{size:11}}}
+    }
+  }
+});
+
+// ---------- BAR COMPARISON ----------
+const catsByName = [...D.categorias].sort((a,b)=> b.previstoYTD - a.previstoYTD);
+new Chart(document.getElementById('barChart'), {
+  type:'bar',
+  data:{
+    labels: catsByName.map(c => c.nome.length > 18 ? c.nome.slice(0,17)+'…' : c.nome),
+    datasets:[
+      {label:'Previsto', data: catsByName.map(c=>c.previstoYTD), backgroundColor:'rgba(229,72,77,0.8)', borderRadius:3, barPercentage:0.75, categoryPercentage:0.7},
+      {label:'Realizado', data: catsByName.map(c=>c.realizadoYTD), backgroundColor:'#0e9c88', borderRadius:3, barPercentage:0.75, categoryPercentage:0.7},
+    ]
+  },
+  options:{
+    responsive:true,
+    maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'top', align:'end', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'rectRounded', padding:16, font:{size:11.5}}},
+      tooltip:{
+        backgroundColor:'#ffffff', titleColor:'#16202f', bodyColor:'#4f5d73', borderColor:'#d8dfe9', borderWidth:1, padding:10,
+        bodyFont:{size:11.5, family:"'IBM Plex Mono'"},
+        callbacks:{ label:(ctx)=> ctx.dataset.label + ': ' + fmt(ctx.parsed.y) }
+      }
+    },
+    scales:{
+      x:{grid:{display:false}, ticks:{font:{size:10.5}, maxRotation:40, minRotation:40}},
+      y:{grid:{color:'#e6ebf2'}, ticks:{callback:(v)=>fmtShort(v), font:{size:10.5, family:"'IBM Plex Mono'"}}}
+    }
+  }
+});
+
+// ---------- HIGHLIGHTS ----------
+const over = [...D.categorias].filter(c=>c.varAbs>0).sort((a,b)=>b.varAbs-a.varAbs).slice(0,4);
+const under = [...D.categorias].filter(c=>c.varAbs<0).sort((a,b)=>a.varAbs-b.varAbs).slice(0,4);
+
+document.getElementById('hlOver').innerHTML = over.map(c => `
+  <div class="hl-item">
+    <div class="name">${c.nome}<span>${fmt(c.previstoYTD)} previsto</span></div>
+    <div class="val" style="color:var(--coral);">+${fmt(c.varAbs)}<div style="font-size:10.5px; text-align:right; color:var(--ink-faint); font-weight:400;">${fmtPct(c.varPct)}</div></div>
+  </div>`).join('');
+
+document.getElementById('hlUnder').innerHTML = under.map(c => `
+  <div class="hl-item">
+    <div class="name">${c.nome}<span>${fmt(c.previstoYTD)} previsto</span></div>
+    <div class="val" style="color:var(--teal);">${fmt(c.varAbs)}<div style="font-size:10.5px; text-align:right; color:var(--ink-faint); font-weight:400;">${fmtPct(c.varPct)}</div></div>
+  </div>`).join('');
+
+// ---------- TABLE ----------
+const tbody = document.getElementById('tableBody');
+const sortedAll = [...D.categorias].sort((a,b)=> b.varAbs - a.varAbs);
+const maxAbs = Math.max(...D.categorias.map(c=>Math.abs(c.varPct)));
+tbody.innerHTML = sortedAll.map(c => {
+  const isOver = c.varAbs >= 0;
+  const barW = Math.min(100, Math.abs(c.varPct)/maxAbs*100);
+  return `
+  <tr>
+    <td><span class="status-dot" style="background:${isOver?'#e5484d':'#0e9c88'}"></span>${c.nome}</td>
+    <td>${fmt(c.previstoYTD)}</td>
+    <td>${fmt(c.realizadoYTD)}</td>
+    <td class="${isOver?'num-pos':'num-neg'}">${isOver?'+':''}${fmt(c.varAbs)}</td>
+    <td>
+      <div class="bar-cell">
+        <span class="${isOver?'num-pos':'num-neg'}">${fmtPct(c.varPct)}</span>
+        <div class="mini-bar"><i style="width:${barW}%; background:${isOver?'#e5484d':'#0e9c88'}; margin-left:${isOver?'0':'auto'};"></i></div>
+      </div>
+    </td>
+    <td>${fmt(c.previstoAnual)}</td>
+    <td class="${c.projPct>=0?'num-pos':'num-neg'}">${fmt(c.runRate)} <span style="color:var(--ink-faint);">(${fmtPct(c.projPct)})</span></td>
+  </tr>`;
+}).join('');
+</script>
+</body>
+</html>
